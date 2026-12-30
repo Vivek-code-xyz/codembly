@@ -1,54 +1,58 @@
+import { useState } from "react";
+import { X } from "lucide-react";
+import { DocumentationPanel } from "./DocumentationPanel.jsx";
+
 const STYLE_OPTIONS = [
   {
-    value: "basic",
-    label: "Basic",
-    description: "Flat, restrained, dark surfaces with minimal rounding and cleaner contrast.",
-  },
-  {
     value: "studio",
-    label: "Studio",
-    description: "The current polished simulator look with warm glass panels.",
+    label: "Google Slate",
+    description: "Clean Material-inspired surfaces with crisp blue accents.",
   },
   {
     value: "vscode",
     label: "VS Code",
-    description: "A denser editor-style layout with muted surfaces and IDE-like contrast.",
+    description: "Classic editor surfaces with tighter corners and higher contrast.",
+  },
+  {
+    value: "basic",
+    label: "Minimal Flat",
+    description: "Sharp, restrained geometry with neutral slate framing.",
   },
   {
     value: "mano",
-    label: "Simple Mano",
-    description: "A flatter classroom-style simulator skin focused on clarity and simplicity.",
+    label: "Teal Lab",
+    description: "Classroom-oriented palette with teal accents and softer corners.",
   },
 ];
 
 const THEME_OPTIONS = [
   {
-    value: "light",
-    label: "Light",
-    description: "Bright panels with softer contrast for daytime use.",
-  },
-  {
     value: "dark",
     label: "Dark",
-    description: "Low-glare surfaces for long coding sessions.",
+    description: "Low-glare dark surfaces tuned for extended coding.",
+  },
+  {
+    value: "light",
+    label: "Light",
+    description: "Bright neutral surfaces suited for daylight workspaces.",
   },
 ];
 
 const FONT_OPTIONS = [
   {
     value: "modern",
-    label: "Modern",
-    description: "Space Grotesk with IBM Plex Mono.",
+    label: "Plus Jakarta + JetBrains",
+    description: "Clean geometric UI sans paired with JetBrains Mono.",
   },
   {
     value: "editor",
-    label: "Editor",
-    description: "Segoe UI with Cascadia Mono for an IDE feel.",
+    label: "System + Cascadia",
+    description: "Native OS UI font with Cascadia Code.",
   },
   {
     value: "classic",
-    label: "Classic",
-    description: "Trebuchet with Courier New for a simpler lab vibe.",
+    label: "System + Courier",
+    description: "Classic monospaced lab styling.",
   },
 ];
 
@@ -56,23 +60,22 @@ const DENSITY_OPTIONS = [
   {
     value: "comfortable",
     label: "Comfortable",
-    description: "More spacing across panels and controls.",
+    description: "Balanced spacing across panes and toolbars.",
   },
   {
     value: "compact",
     label: "Compact",
-    description: "Tighter spacing to fit more simulator content.",
+    description: "Tighter spacing to fit more code and memory rows.",
   },
 ];
 
 function OptionGroup({ title, description, options, value, onChange }) {
+  const colsClass = options.length === 3 ? "is-cols-3" : "";
   return (
     <section className="settings-group">
-      <div className="settings-group-copy">
-        <strong>{title}</strong>
-        <p>{description}</p>
-      </div>
-      <div className="settings-option-grid">
+      <strong>{title}</strong>
+      <p>{description}</p>
+      <div className={`settings-option-grid ${colsClass}`}>
         {options.map((option) => (
           <button
             key={option.value}
@@ -91,53 +94,81 @@ function OptionGroup({ title, description, options, value, onChange }) {
 }
 
 export function SettingsPanel({ isOpen, settings, onChange, onClose }) {
+  const [activeTab, setActiveTab] = useState("appearance");
+
   if (!isOpen) {
     return null;
   }
 
   return (
     <div className="settings-overlay" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={onClose}>
-      <div className="panel settings-panel" onClick={(event) => event.stopPropagation()}>
+      <div className="settings-panel" onClick={(event) => event.stopPropagation()}>
         <div className="settings-panel-head">
-          <div className="section-heading">
-            <span className="eyebrow">Customize</span>
-            <h2 id="settings-title">Workspace Settings</h2>
-            <p>Change the overall look, theme, and typography of the simulator.</p>
+          <div>
+            <h2 id="settings-title">Settings &amp; Guide</h2>
+            <p>Customize the workspace or review how to assemble and debug programs.</p>
           </div>
-          <button type="button" className="settings-close-button" onClick={onClose}>
-            Close
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close settings" title="Close settings">
+            <X />
+          </button>
+        </div>
+
+        <div className="settings-tabs" role="tablist" aria-label="Settings sections">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "appearance"}
+            className={activeTab === "appearance" ? "is-active" : ""}
+            onClick={() => setActiveTab("appearance")}
+          >
+            Appearance
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "guide"}
+            className={activeTab === "guide" ? "is-active" : ""}
+            onClick={() => setActiveTab("guide")}
+          >
+            How to use
           </button>
         </div>
 
         <div className="settings-panel-body">
-          <OptionGroup
-            title="Style Preset"
-            description="Switch the whole project between different visual systems."
-            options={STYLE_OPTIONS}
-            value={settings.stylePreset}
-            onChange={(nextValue) => onChange("stylePreset", nextValue)}
-          />
-          <OptionGroup
-            title="Theme Mode"
-            description="Apply the selected preset in light or dark mode."
-            options={THEME_OPTIONS}
-            value={settings.theme}
-            onChange={(nextValue) => onChange("theme", nextValue)}
-          />
-          <OptionGroup
-            title="Fonts"
-            description="Choose the app and code-editor typography pair."
-            options={FONT_OPTIONS}
-            value={settings.fontPreset}
-            onChange={(nextValue) => onChange("fontPreset", nextValue)}
-          />
-          <OptionGroup
-            title="Density"
-            description="Control spacing across the workspace."
-            options={DENSITY_OPTIONS}
-            value={settings.density}
-            onChange={(nextValue) => onChange("density", nextValue)}
-          />
+          {activeTab === "appearance" ? (
+            <>
+              <OptionGroup
+                title="Style preset"
+                description="Choose the surface palette and corner geometry."
+                options={STYLE_OPTIONS}
+                value={settings.stylePreset}
+                onChange={(nextValue) => onChange("stylePreset", nextValue)}
+              />
+              <OptionGroup
+                title="Theme mode"
+                description="Switch between dark and light polarity."
+                options={THEME_OPTIONS}
+                value={settings.theme}
+                onChange={(nextValue) => onChange("theme", nextValue)}
+              />
+              <OptionGroup
+                title="Typography"
+                description="Select the UI and code editor font pairing."
+                options={FONT_OPTIONS}
+                value={settings.fontPreset}
+                onChange={(nextValue) => onChange("fontPreset", nextValue)}
+              />
+              <OptionGroup
+                title="Density"
+                description="Adjust padding and header height across the IDE."
+                options={DENSITY_OPTIONS}
+                value={settings.density}
+                onChange={(nextValue) => onChange("density", nextValue)}
+              />
+            </>
+          ) : (
+            <DocumentationPanel />
+          )}
         </div>
       </div>
     </div>

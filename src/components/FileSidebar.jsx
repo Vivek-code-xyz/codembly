@@ -1,16 +1,4 @@
-import { Download, FileCode2, FileUp, FolderOpen, PencilLine, Plus, Trash2 } from "lucide-react";
-
-function formatUpdatedAt(value) {
-  const date = new Date(value);
-  const now = new Date();
-  const sameDay = date.toDateString() === now.toDateString();
-
-  if (sameDay) {
-    return `Today ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-  }
-
-  return date.toLocaleDateString([], { month: "short", day: "numeric" });
-}
+import { Download, FileCode2, FileUp, PanelLeftClose, PencilLine, Plus, Trash2, X } from "lucide-react";
 
 export function FileSidebar({
   files,
@@ -22,86 +10,89 @@ export function FileSidebar({
   onImportFile,
   onExportFile,
   canExport,
+  isMobileOpen = false,
+  onCloseMobile,
+  onCollapse,
 }) {
-  const activeFile = files.find((file) => file.id === activeFileId) ?? files[0] ?? null;
-
   return (
-    <aside className="panel file-sidebar">
-      <div className="file-sidebar-head">
-        <span className="eyebrow">Explorer</span>
-        <div className="file-sidebar-topbar">
-          <div className="section-heading">
-            <h2>Files</h2>
-          </div>
-          <div className="file-sidebar-actions">
-            <button type="button" className="icon-button" onClick={onImportFile} aria-label="Import file" title="Import file">
-              <FileUp />
+    <aside
+      className={`file-sidebar ${isMobileOpen ? "is-mobile-open" : ""}`}
+      aria-label="Project files"
+    >
+      <div className="sidebar-head">
+        <h2>Files</h2>
+        <div className="sidebar-actions">
+          <button type="button" className="icon-btn" onClick={onImportFile} aria-label="Import assembly file" title="Import file (Ctrl+O)">
+            <FileUp />
+          </button>
+          <button type="button" className="icon-btn" onClick={onExportFile} disabled={!canExport} aria-label="Export active file" title="Export file (Ctrl+Shift+S)">
+            <Download />
+          </button>
+          <button type="button" className="icon-btn" onClick={onCreateFile} aria-label="Create new file" title="New file (Ctrl+N)">
+            <Plus />
+          </button>
+          {onCollapse ? (
+            <button type="button" className="icon-btn desktop-only-btn panel-hover-btn" onClick={onCollapse} aria-label="Collapse file explorer" title="Collapse Files">
+              <PanelLeftClose />
             </button>
-            <button type="button" className="icon-button" onClick={onExportFile} disabled={!canExport} aria-label="Export file" title="Export file">
-              <Download />
+          ) : null}
+          {onCloseMobile && isMobileOpen ? (
+            <button type="button" className="icon-btn" onClick={onCloseMobile} aria-label="Close file explorer">
+              <X />
             </button>
-            <button type="button" className="icon-button" onClick={onCreateFile} aria-label="Create new file" title="New file">
-              <Plus />
-            </button>
-          </div>
+          ) : null}
         </div>
       </div>
 
-      <div className="workspace-badge">
-        <div className="workspace-badge-row">
-          <span className="workspace-badge-icon">
-            <FolderOpen />
-          </span>
-          <div>
-            <strong>MANO-SIMULATOR</strong>
-            <span>{files.length} file{files.length === 1 ? "" : "s"}</span>
-          </div>
-        </div>
-        {activeFile ? <small>Active: {activeFile.name}.asm</small> : null}
+      <div className="sidebar-section-label">
+        <span>Workspace</span>
+        <span>{files.length}</span>
       </div>
 
-      <div className="explorer-section">
-        <div className="explorer-section-head">
-          <span>OPEN EDITORS</span>
-          <strong>{files.length}</strong>
-        </div>
-        <div className="explorer-file-list">
-          {files.map((file) => {
-            const isActive = file.id === activeFileId;
-
-            return (
-              <div key={file.id} className={`explorer-file-row ${isActive ? "is-active" : ""}`}>
+      <div className="explorer-file-list" role="list">
+        {files.map((file) => {
+          const isActive = file.id === activeFileId;
+          return (
+            <div key={file.id} role="listitem" className={`explorer-file-row ${isActive ? "is-active" : ""}`}>
+              <button
+                type="button"
+                className="explorer-file-main"
+                onClick={() => {
+                  onOpenFile(file.id);
+                  onCloseMobile?.();
+                }}
+                aria-current={isActive ? "page" : undefined}
+              >
+                <FileCode2 aria-hidden="true" />
+                <span className="explorer-file-title">{file.name}.asm</span>
+              </button>
+              <div className="explorer-file-actions">
                 <button
                   type="button"
-                  className="explorer-file-main"
-                  onClick={() => onOpenFile(file.id)}
-                  aria-current={isActive ? "page" : undefined}
+                  className="icon-btn"
+                  onClick={() => onRenameFile(file.id)}
+                  aria-label={`Rename ${file.name}.asm`}
+                  title="Rename"
                 >
-                  <span className="explorer-file-icon">
-                    <FileCode2 />
-                  </span>
-                  <span className="explorer-file-copy">
-                    <span className="explorer-file-title">{file.name}.asm</span>
-                    <span className="explorer-file-meta">{formatUpdatedAt(file.updatedAt)}</span>
-                  </span>
+                  <PencilLine />
                 </button>
-                <div className="explorer-file-actions">
-                  <button type="button" className="icon-button" onClick={() => onRenameFile(file.id)} aria-label={`Rename ${file.name}.asm`} title="Rename">
-                    <PencilLine />
-                  </button>
-                  <button type="button" className="icon-button danger-button" onClick={() => onDeleteFile(file.id)} aria-label={`Delete ${file.name}.asm`} title="Delete">
-                    <Trash2 />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="icon-btn danger"
+                  onClick={() => onDeleteFile(file.id)}
+                  aria-label={`Delete ${file.name}.asm`}
+                  title="Delete"
+                >
+                  <Trash2 />
+                </button>
               </div>
-            );
-          })}
-        </div>
+            </div>
+          );
+        })}
       </div>
 
-      <div className="explorer-footer-note">
-        <span>Tip</span>
-        <p>Use the + button to add files, then switch between them here like a compact editor explorer.</p>
+      <div className="sidebar-footer">
+        Files persist locally in your browser. Use <code>+</code> to create or the upload icon to import <code>.asm</code> source.
       </div>
     </aside>
   );

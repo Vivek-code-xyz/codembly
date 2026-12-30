@@ -128,7 +128,7 @@ export function CodeEditor({ value, onChange, activeLine, errorLines, isDark }) 
   }, [value]);
 
   return (
-    <div className="panel editor-shell">
+    <div className="editor-shell">
       <div className="editor-grid">
         <div className="line-gutter" aria-hidden="true" ref={gutterRef}>
           {lines.map((_, index) => {

@@ -1,11 +1,11 @@
 {
-  "name": "Codembly",
+  "name": "Codembly — Basic Computer IDE",
   "short_name": "Codembly",
-  "description": "Basic Computer Assembly Language workspace with live registers, memory, and runtime inspection.",
+  "description": "Browser-based Morris Mano Basic Computer IDE with live assembler, registers, RTL stepping, and virtualized 4096-word memory inspection.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f151c",
-  "theme_color": "#0f151c",
+  "background_color": "#131314",
+  "theme_color": "#0b57d0",
   "icons": [
     {
       "src": "/favicon.svg",

@@ -742,6 +742,7 @@ button {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
   background: var(--editor-bg);
 }
 
@@ -938,8 +939,8 @@ button {
 
 /* Code Editor */
 .editor-shell {
-  flex: 1;
-  min-height: 320px;
+  flex: 1 1 0;
+  min-height: 110px;
   display: flex;
   flex-direction: column;
   background: var(--editor-bg);
@@ -1103,12 +1104,13 @@ button {
 
 /* Bottom Docked Drawer (Listing / How To Use) */
 .bottom-drawer {
-  border-top: 1px solid var(--border);
+  border-top: 0;
   background: var(--surface);
   display: flex;
   flex-direction: column;
-  height: 220px;
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .drawer-tab-bar {
@@ -1143,7 +1145,8 @@ button {
 }
 
 .drawer-body {
-  flex: 1;
+  flex: 1 1 0;
+  min-height: 0;
   overflow: auto;
   padding: 0.75rem 0.9rem;
 }
@@ -3280,7 +3283,8 @@ button {
 }
 
 .console-list {
-  flex: 1;
+  flex: 1 1 0;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;

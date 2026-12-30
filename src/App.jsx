@@ -1389,28 +1389,28 @@ export default function App() {
                   <section>
                     <div className="io-section-head">
                       <h3>Output (OUTR)</h3>
+                      <span className="chip">{computerState.meta.outputBuffer ? `${computerState.meta.outputBuffer.length} chars` : "Empty"}</span>
                     </div>
-                    <pre className="terminal-output">{computerState.meta.outputBuffer || "No output yet."}</pre>
+                    <pre className="terminal-output">{computerState.meta.outputBuffer || "No output yet. Run a program using OUT to display ASCII output here."}</pre>
                   </section>
 
                   <section>
                     <div className="io-section-head">
-                      <h3>Error log</h3>
-                      <span className={`chip ${assembly.errors.length ? "chip-danger" : "chip-ok"}`}>
-                        {assembly.errors.length ? `${assembly.errors.length} issues` : "No errors"}
-                      </span>
+                      <h3>Build &amp; diagnostics</h3>
+                      <button
+                        type="button"
+                        className="subbar-btn"
+                        onClick={() => {
+                          setBottomCollapsed(false);
+                          setBottomTab("console");
+                        }}
+                      >
+                        Open Console
+                      </button>
                     </div>
-                    {assembly.errors.length === 0 ? (
-                      <p className="muted">Assembly completed cleanly.</p>
-                    ) : (
-                      assembly.errors.map((error, index) => (
-                        <article key={`${error.lineNumber}-${index}`} className="error-item">
-                          <strong>Line {error.lineNumber}</strong>
-                          <p>{error.message}</p>
-                          {error.suggestion ? <span>{error.suggestion}</span> : null}
-                        </article>
-                      ))
-                    )}
+                    <p className="muted">
+                      Assembler logs, warnings, and errors are shown in the bottom <strong>Console</strong> panel.
+                    </p>
                   </section>
                 </div>
               )}

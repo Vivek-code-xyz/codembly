@@ -28,6 +28,7 @@ import { assemble } from "./assembler/assembler.js";
 import { BasicComputer } from "./cpu/basicComputer.js";
 import { AssemblerSummary } from "./components/AssemblerSummary.jsx";
 import { CodeEditor } from "./components/CodeEditor.jsx";
+import { ConsolePanel } from "./components/ConsolePanel.jsx";
 import { ExecutionPanel } from "./components/ExecutionPanel.jsx";
 import { FileSidebar } from "./components/FileSidebar.jsx";
 import { LandingPage } from "./components/LandingPage.jsx";
@@ -154,6 +155,47 @@ function createAssemblyForSource(text) {
   return text.trim() ? assemble(text) : createEmptyAssembly();
 }
 
+function nowTime() {
+  return new Date().toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+function makeLog(level, source, message, detail = "", line = null) {
+  return {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    time: nowTime(),
+    level,
+    source,
+    message,
+    detail,
+    line,
+  };
+}
+
+function collectAssemblyWarnings(sourceText) {
+  const warnings = [];
+  if (!sourceText.trim()) {
+    warnings.push(makeLog("warning", "Assembler", "Editor is empty. Write assembly code or load a sample."));
+    return warnings;
+  }
+  const codeLines = sourceText
+    .split("\n")
+    .map((line) => line.replace(/(\/\/|;).*$/, "").trim())
+    .filter(Boolean);
+  const hasOrg = codeLines.some((line) => /\bORG\b/i.test(line));
+  const hasEnd = codeLines.some((line) => /\bEND\b/i.test(line));
+  const hasHlt = codeLines.some((line) => /\bHLT\b/i.test(line));
+  if (!hasOrg) {
+    warnings.push(makeLog("warning", "Assembler", "No ORG directive found; program defaults to address 000."));
+  }
+  if (!hasEnd) {
+    warnings.push(makeLog("warning", "Assembler", "Missing END directive at the end of source."));
+  }
+  if (!hasHlt) {
+    warnings.push(makeLog("warning", "Assembler", "No HLT instruction detected; execution may loop or run into zeroed memory."));
+  }
+  return warnings;
+}
+
 export default function App() {
   const initialWorkspace = useMemo(() => loadWorkspace(), []);
   const initialAppearance = useMemo(() => loadAppearanceSettings(), []);
@@ -162,6 +204,7 @@ export default function App() {
   const lastFrameTimeRef = useRef(0);
   const stepAccumulatorRef = useRef(0);
   const importInputRef = useRef(null);
+  const didInitAssembleRef = useRef(false);
 
   const [files, setFiles] = useState(initialWorkspace.files);
   const [activeFileId, setActiveFileId] = useState(initialWorkspace.activeFileId);
@@ -183,6 +226,7 @@ export default function App() {
   const [bottomTab, setBottomTab] = useState("listing");
   const [inspectorView, setInspectorView] = useState("registers");
   const [memoryDisplayMode, setMemoryDisplayMode] = useState("hex");
+  const [consoleLogs, setConsoleLogs] = useState([]);
   const [appearance, setAppearance] = useState(initialAppearance);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -308,6 +352,10 @@ export default function App() {
     setSource(activeFile ? activeFile.content : "");
   }, [activeFile]);
 
+  const addConsoleLog = useCallback((level, logSource, message, detail = "", line = null) => {
+    setConsoleLogs((prev) => [makeLog(level, logSource, message, detail, line), ...prev].slice(0, 120));
+  }, []);
+
   const handleAssemble = () => {
     const nextAssembly = createAssemblyForSource(source);
     setAssembly(nextAssembly);
@@ -318,18 +366,47 @@ export default function App() {
 
     const computer = computerRef.current;
     computer.reset();
+    const warnings = collectAssemblyWarnings(source);
+    const batch = [];
+
     if (nextAssembly.errors.length === 0) {
       computer.loadProgram(nextAssembly.image, nextAssembly.startAddress);
       if (activeFileId) {
         setDirtyFileIds((prev) => prev.filter((id) => id !== activeFileId));
       }
+      const startHex = nextAssembly.startAddress.toString(16).toUpperCase().padStart(3, "0");
+      batch.push(
+        makeLog(
+          "success",
+          "Assembler",
+          `Build succeeded — ${nextAssembly.image.length} words loaded at ORG ${startHex}`,
+          `${nextAssembly.symbolTable.size} symbols · 0 errors · ${warnings.length} warning${warnings.length === 1 ? "" : "s"}`,
+        ),
+      );
+      batch.push(...warnings);
       setToast({ kind: "success", text: "Assembled and loaded into memory." });
     } else {
+      batch.push(
+        makeLog(
+          "info",
+          "Assembler",
+          `Build stopped with ${nextAssembly.errors.length} error${nextAssembly.errors.length > 1 ? "s" : ""}`,
+          "Fix the reported lines below and re-assemble (Ctrl+S).",
+        ),
+      );
+      nextAssembly.errors.forEach((err) => {
+        batch.push(makeLog("error", "Assembler", err.message, err.suggestion ?? "", err.lineNumber));
+      });
+      batch.push(...warnings);
+      setBottomCollapsed(false);
+      setBottomTab("console");
       setToast({
         kind: "error",
         text: `Assembly failed with ${nextAssembly.errors.length} issue${nextAssembly.errors.length > 1 ? "s" : ""}.`,
       });
     }
+
+    setConsoleLogs((prev) => [...batch, ...prev].slice(0, 120));
     setComputerState(computer.getState());
   };
 
@@ -337,19 +414,27 @@ export default function App() {
     if (assembly.errors.length > 0) return;
     const result = computerRef.current.stepMicroOperation(true);
     syncCpuState(result);
-    if (result.state.meta.halted) setIsRunning(false);
+    if (result.state.meta.halted) {
+      setIsRunning(false);
+      addConsoleLog("info", "CPU", "Program halted (HLT executed).");
+    }
   };
 
   const handleRun = () => {
     if (assembly.errors.length > 0) {
+      addConsoleLog("error", "CPU", "Cannot run while assembly errors exist.");
+      setBottomCollapsed(false);
+      setBottomTab("console");
       setToast({ kind: "error", text: "Fix assembly errors before running." });
       return;
     }
     setIsRunning((prev) => !prev);
     if (!isRunning) {
       computerRef.current.start();
+      addConsoleLog("info", "CPU", `Execution started at ${runSpeed}x speed.`);
     } else {
       computerRef.current.stop();
+      addConsoleLog("info", "CPU", "Execution paused.");
     }
   };
 
@@ -364,6 +449,7 @@ export default function App() {
       computer.loadProgram(assembly.image, assembly.startAddress);
     }
     setComputerState(computer.getState());
+    addConsoleLog("info", "CPU", "Registers, flags, and memory reset.");
   };
 
   const handleAppearanceChange = (key, value) => {
@@ -432,6 +518,7 @@ export default function App() {
     if (!inputBuffer) return;
     computerRef.current.queueInput(inputBuffer);
     setComputerState(computerRef.current.getState());
+    addConsoleLog("info", "I-O", `Queued ASCII input: "${inputBuffer}".`);
     setInputBuffer("");
     setToast({ kind: "success", text: "Input queued in INPR buffer." });
   };
@@ -580,6 +667,8 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (didInitAssembleRef.current) return;
+    didInitAssembleRef.current = true;
     handleAssemble();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -689,6 +778,14 @@ export default function App() {
   }, [isRunning, runSpeed, syncCpuState]);
 
   const currentEditorLine = addressToLine.get(computerState.registers.PC) ?? null;
+  const consoleErrorCount = useMemo(
+    () => consoleLogs.filter((entry) => entry.level === "error").length,
+    [consoleLogs],
+  );
+  const consoleWarningCount = useMemo(
+    () => consoleLogs.filter((entry) => entry.level === "warning").length,
+    [consoleLogs],
+  );
 
   const handleEnterApp = () => {
     setIsWelcomeClosing(true);
@@ -752,7 +849,13 @@ export default function App() {
           <span
             className={`status-pill header-status-pill ${computerState.meta.halted ? "is-halted" : isRunning ? "is-running" : assembly.errors.length ? "is-error" : ""}`}
           >
-            {computerState.meta.halted ? "Halted" : isRunning ? "Running" : assembly.errors.length ? `${assembly.errors.length} errors` : `PC ${computerState.registers.PC.toString(16).toUpperCase().padStart(3, "0")}`}
+            {computerState.meta.halted
+              ? "Halted"
+              : isRunning
+                ? "Running"
+                : assembly.errors.length
+                  ? `${assembly.errors.length} error${assembly.errors.length === 1 ? "" : "s"}`
+                  : `PC ${computerState.registers.PC.toString(16).toUpperCase().padStart(3, "0")}`}
           </span>
         </div>
 
@@ -1048,6 +1151,22 @@ export default function App() {
                   <StepForward aria-hidden="true" />
                   Steps
                 </button>
+                <button
+                  type="button"
+                  className="rail-h-btn"
+                  onClick={() => {
+                    setBottomTab("console");
+                    setBottomCollapsed(false);
+                  }}
+                >
+                  <Terminal aria-hidden="true" />
+                  Console
+                  {consoleErrorCount > 0 ? (
+                    <span className="tab-badge">{consoleErrorCount}</span>
+                  ) : consoleWarningCount > 0 ? (
+                    <span className="tab-badge is-warn">{consoleWarningCount}</span>
+                  ) : null}
+                </button>
               </div>
               <button
                 type="button"
@@ -1095,6 +1214,21 @@ export default function App() {
                       <StepForward aria-hidden="true" />
                       Steps
                     </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={bottomTab === "console"}
+                      className={bottomTab === "console" ? "is-active" : ""}
+                      onClick={() => setBottomTab("console")}
+                    >
+                      <Terminal aria-hidden="true" />
+                      Console
+                      {consoleErrorCount > 0 ? (
+                        <span className="tab-badge">{consoleErrorCount}</span>
+                      ) : consoleWarningCount > 0 ? (
+                        <span className="tab-badge is-warn">{consoleWarningCount}</span>
+                      ) : null}
+                    </button>
                   </div>
                   <button
                     type="button"
@@ -1109,8 +1243,10 @@ export default function App() {
                 <div className="drawer-body">
                   {bottomTab === "listing" ? (
                     <AssemblerSummary listing={assembly.listing} symbols={assembly.symbolTable} />
-                  ) : (
+                  ) : bottomTab === "steps" ? (
                     <ExecutionPanel meta={computerState.meta} history={history} currentLine={currentEditorLine} />
+                  ) : (
+                    <ConsolePanel logs={consoleLogs} onClear={() => setConsoleLogs([])} />
                   )}
                 </div>
               </section>
